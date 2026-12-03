@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>다이어트 계산 앱</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+@font-face {
+  font-family: 'GmarketSansBold';
+  src: url('https://fastly.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff');
+  font-weight: normal; font-style: normal;
+}
+/* ===== 앱 전체 색 · 글꼴 (계획서 5장) ===== */
+:root {
+  --main: #2BAE66;
+  --main-soft: #E3F5EB;
+  --accent: #FF8A3D;
+  --accent-soft: #FFF0E5;
+  --bg: #F7F9F8;
+  --card: #FFFFFF;
+  --text: #1F2A24;
+  --muted: #6B7A72;
+  --line: #E3E8E5;
+  --carb: #2BAE66;
+  --prot: #3A86C8;
+  --fat: #FF8A3D;
+  --font-title: 'GmarketSansBold', 'Pretendard', sans-serif;
+  --font-body: 'Pretendard', -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --radius: 16px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--text); font-family: var(--font-body); }
+body { max-width: 520px; margin: 0 auto; min-height: 100vh; padding-bottom: 84px; }
+button, input, select { font-family: var(--font-body); font-size: 16px; color: var(--text); }
+h1, h2, .num { font-family: var(--font-title); font-weight: normal; }
+
+.topbar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 18px 20px 10px; display: flex; align-items: center; gap: 10px; }
+.topbar h1 { font-size: 22px; }
+.topbar .back { border: none; background: none; font-size: 22px; cursor: pointer; padding: 0 4px; display: none; }
+.topbar .date { margin-left: auto; color: var(--muted); font-size: 14px; }
+
+main { padding: 4px 16px 16px; }
+.page { display: none; }
+.page.active { display: block; }
+
+.card { background: var(--card); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(31,42,36,.05); border: 1px solid var(--line); }
+.card h2 { font-size: 16px; margin-bottom: 12px; }
+.muted { color: var(--muted); font-size: 14px; }
+.small { font-size: 13px; }
+
+.btn { border: none; border-radius: 12px; padding: 12px 16px; font-weight: 600; cursor: pointer; background: var(--main); color: #fff; }
+.btn:active { transform: scale(.98); }
+.btn.ghost { background: var(--main-soft); color: var(--main); }
+.btn.warn { background: var(--accent-soft); color: var(--accent); }
+.btn.block { width: 100%; }
+.btn:disabled { opacity: .5; }
+
+label.field { display: block; margin-bottom: 12px; }
+label.field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+input[type=text], input[type=number], input[type=search], input[type=password], select {
+  width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; outline: none;
+}
+input:focus, select:focus { border-color: var(--main); }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; }
+
+.chips { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 14px; }
+.chip.on { background: var(--main); border-color: var(--main); color: #fff; font-weight: 600; }
+
+.notice { border-radius: 12px; padding: 10px 12px; font-size: 13px; margin: 10px 0; background: var(--main-soft); color: #1b6e42; }
+.notice.warn { background: var(--accent-soft); color: #b2541a; }
+.hidden { display: none !important; }
+
+/* 홈: 원형 그래프 */
+.donut-wrap { display: flex; flex-direction: column; align-items: center; }
+.donut { position: relative; width: 200px; height: 200px; }
+.donut svg { transform: rotate(-90deg); }
+.donut .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut .center .num { font-size: 34px; }
+.donut .center.over .num { color: var(--accent); }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: 14px; text-align: center; }
+.stats3 .num { font-size: 18px; display: block; margin-top: 4px; }
+
+.macro { margin-bottom: 10px; }
+.macro .top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+.bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 99px; }
+
+.big-steps { font-size: 44px; text-align: center; margin: 6px 0; }
+
+/* 목록 */
+.list { list-style: none; }
+.list li { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: none; }
+.list .grow { flex: 1; min-width: 0; }
+.list .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list .kcal { font-weight: 700; white-space: nowrap; }
+.list .del { border: none; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px; }
+.result { cursor: pointer; }
+.ex-summary { background: var(--main-soft); border-radius: 12px; padding: 12px 14px; margin: 4px 0 12px; font-size: 14px; line-height: 1.6; }
+.ex-summary b { font-size: 16px; }
+.lift { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 8px; background: #fff; }
+.lift-top { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.lift-top select { flex: 1; }
+.lift-top .del { border: none; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px 6px; }
+.lift-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lift-nums span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.lift-nums input { padding: 10px; }
+.lift .prev { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.ex-lines { font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.rec { cursor: pointer; }
+.rec .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--main-soft); color: #1b6e42; margin-left: 6px; vertical-align: 2px; font-weight: 600; }
+.rec .tag.orange { background: var(--accent-soft); color: #b2541a; }
+.rec .go { color: var(--main); font-weight: 700; font-size: 14px; white-space: nowrap; }
+.result:hover { background: var(--bg); }
+.meal-title { font-size: 14px; color: var(--muted); margin: 10px 0 2px; display: flex; justify-content: space-between; }
+
+.addbox { background: var(--main-soft); border-radius: 12px; padding: 14px; margin-top: 10px; }
+.addbox .name { font-weight: 700; margin-bottom: 8px; }
+
+/* 바코드 */
+#reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; min-height: 0; }
+.product { display: flex; gap: 14px; align-items: center; }
+.product img { width: 84px; height: 84px; object-fit: contain; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.nut-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+.nut-table td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.nut-table td:last-child { text-align: right; font-weight: 600; }
+
+/* 결과 카드 */
+.result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.result-grid div { background: var(--bg); border-radius: 12px; padding: 12px; }
+.result-grid .num { font-size: 22px; display: block; margin-top: 4px; }
+.result-grid .wide { grid-column: span 2; background: var(--main-soft); }
+.result-grid .wide .num { color: var(--main); font-size: 28px; }
+
+/* 하단 탭 */
+.tabbar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 520px; display: flex; background: #fff; border-top: 1px solid var(--line); padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); z-index: 10; }
+.tabbar a { flex: 1; text-align: center; text-decoration: none; color: var(--muted); font-size: 12px; padding: 4px 0; }
+.tabbar a .ico { display: block; font-size: 22px; line-height: 1.2; }
+.tabbar a.on { color: var(--main); font-weight: 700; }
+
+.spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--main-soft); border-top-color: var(--main); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="back" id="backBtn" aria-label="뒤로">←</button>
+  <h1 id="pageTitle">홈</h1>
+  <span class="date" id="todayLabel"></span>
+</header>
+
+<main>
+  <!-- ===================== 홈 ===================== -->
+  <section class="page" id="page-home">
+    <div class="notice warn hidden" id="homeNoProfile">먼저 <b>내 정보</b>에서 키·몸무게를 입력해 주세요. 그래야 권장 칼로리를 계산할 수 있어요.</div>
+
+    <div class="card donut-wrap">
+      <div class="donut">
+        <svg width="200" height="200" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="82" fill="none" stroke="var(--line)" stroke-width="18"/>
+          <circle id="donutArc" cx="100" cy="100" r="82" fill="none" stroke="var(--main)" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 1000"/>
+        </svg>
+        <div class="center" id="donutCenter">
+          <span class="muted small" id="remainLabel">남은 칼로리</span>
+          <span class="num" id="remainKcal">0</span>
+          <span class="muted small">kcal</span>
+        </div>
+      </div>
+      <div class="stats3">
+        <div><span class="muted small">권장</span><span class="num" id="hTarget">0</span></div>
+        <div><span class="muted small">먹은 칼로리</span><span class="num" id="hIntake">0</span></div>
+        <div><span class="muted small">운동 소모</span><span class="num" id="hBurn">0</span></div>
+      </div>
+      <p class="muted small" style="margin-top:10px">권장 − 먹은 칼로리 + 운동 소모 = 남은 칼로리</p>
+    </div>
+
+    <div class="card" id="recMealCard">
+      <h2>추천 식단 <span class="muted small" id="recMealTitle"></span></h2>
+      <p class="small" id="recMealWhy" style="margin-bottom:6px"></p>
+      <ul class="list" id="recMeals"></ul>
+      <p class="muted small" style="margin-top:6px">열량은 1인분 기준 대략적인 값이에요. 누르면 실제 영양성분을 검색해요.</p>
+    </div>
+
+    <div class="card" id="recExCard">
+      <h2>추천 운동 <span class="muted small" id="recExTitle"></span></h2>
+      <p class="small" id="recExWhy" style="margin-bottom:6px"></p>
+      <ul class="list" id="recExList"></ul>
+    </div>
+
+    <div class="card">
+      <h2>탄수화물 · 단백질 · 지방</h2>
+      <div id="macroBars"></div>
+    </div>
+
+    <div class="card">
+      <h2>오늘 걸음 수</h2>
+      <div class="num big-steps" id="hSteps">0</div>
+      <p class="muted small" style="text-align:center">운동 기록 탭에서 걸음 측정을 시작할 수 있어요</p>
+    </div>
+  </section>
+
+  <!-- ===================== 식단 기록 ===================== -->
+  <section class="page" id="page-diet">
+    <div class="card">
+      <div class="chips" id="mealChips"></div>
+      <div class="row" style="gap:8px">
+        <input type="search" id="foodQuery" placeholder="음식 이름 (예: 김치찌개)" style="flex:3">
+        <button class="btn" id="searchBtn" style="flex:1">검색</button>
+      </div>
+      <div class="row" style="margin-top:10px; gap:8px">
+        <button class="btn ghost" id="goScan">▦ 바코드로 등록</button>
+        <button class="btn ghost" id="manualOpen">✎ 직접 입력</button>
+      </div>
+      <div id="searchStatus"></div>
+      <ul class="list" id="searchResults"></ul>
+      <div id="addBox"></div>
+    </div>
+
+    <div class="card">
+      <h2>오늘 먹은 음식 <span class="muted small" id="dietTotal"></span></h2>
+      <div id="todayFoods"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 바코드 스캔 ===================== -->
+  <section class="page" id="page-scan">
+    <div class="card">
+      <p class="muted small" style="margin-bottom:10px">가공식품 바코드를 카메라에 비추면 Open Food Facts에서 영양성분을 찾아옵니다.</p>
+      <div id="reader"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="camStart">카메라 켜기</button>
+        <button class="btn ghost" id="camStop" disabled>끄기</button>
+      </div>
+      <div class="row" style="margin-top:10px; gap:8px">
+        <input type="number" inputmode="numeric" id="manualCode" placeholder="바코드 번호 직접 입력" style="flex:3">
+        <button class="btn ghost" id="manualBtn" style="flex:1">조회</button>
+      </div>
+      <div id="scanStatus"></div>
+    </div>
+    <div class="card hidden" id="productCard"></div>
+  </section>
+
+  <!-- ===================== 운동 기록 ===================== -->
+  <section class="page" id="page-workout">
+    <div class="card">
+      <h2>걸음 수 측정</h2>
+      <div class="num big-steps" id="wSteps">0</div>
+      <p class="muted small" style="text-align:center" id="stepKcal">추정 소모 0 kcal</p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="stepStart">측정 시작</button>
+        <button class="btn ghost" id="stepStop" disabled>정지</button>
+      </div>
+      <div id="stepStatus"></div>
+    </div>
+
+    <div class="card" id="exCard">
+      <h2>운동 기록하기</h2>
+      <span class="muted small" style="display:block;margin-bottom:8px">운동 종류</span>
+      <div class="chips" id="exChips"></div>
+      <div id="exForm"></div>
+      <div class="ex-summary" id="exPreview"></div>
+      <button class="btn block" id="exAdd">기록 추가</button>
+    </div>
+
+    <div class="card">
+      <h2>오늘 운동 <span class="muted small" id="exTotal"></span></h2>
+      <ul class="list" id="exList"></ul>
+    </div>
+  </section>
+
+  <!-- ===================== 내 정보 · 목표 ===================== -->
+  <section class="page" id="page-profile">
+    <div class="card">
+      <h2>신체 정보</h2>
+      <div class="row">
+        <label class="field"><span>성별</span>
+          <select id="pSex"><option value="m">남성</option><option value="f">여성</option></select>
+        </label>
+        <label class="field"><span>나이</span><input type="number" id="pAge" min="10" max="100" placeholder="세"></label>
+      </div>
+      <div class="row">
+        <label class="field"><span>키 (cm)</span><input type="number" id="pHeight" min="100" max="230" step="0.1"></label>
+        <label class="field"><span>몸무게 (kg)</span><input type="number" id="pWeight" min="25" max="250" step="0.1"></label>
+      </div>
+      <label class="field"><span>활동량</span>
+        <select id="pAct">
+          <option value="1.2">거의 앉아서 생활</option>
+          <option value="1.375">가벼운 운동 (주 1~2회)</option>
+          <option value="1.55">보통 운동 (주 3~5회)</option>
+          <option value="1.725">매일 운동</option>
+        </select>
+      </label>
+      <label class="field"><span>목표</span>
+        <select id="pGoal">
+          <option value="lose">감량</option>
+          <option value="keep">유지</option>
+          <option value="gain">증량</option>
+        </select>
+      </label>
+      <button class="btn block" id="pSave">계산하고 저장</button>
+    </div>
+
+    <div class="card hidden" id="resultCard">
+      <h2>계산 결과</h2>
+      <div class="result-grid">
+        <div><span class="muted small">BMI</span><span class="num" id="rBmi"></span><span class="small" id="rBmiCat"></span></div>
+        <div><span class="muted small">기초대사량</span><span class="num" id="rBmr"></span><span class="small">kcal</span></div>
+        <div><span class="muted small">하루 소비량(TDEE)</span><span class="num" id="rTdee"></span><span class="small">kcal</span></div>
+        <div><span class="muted small">목표</span><span class="num" id="rGoal"></span></div>
+        <div class="wide"><span class="muted small">하루 권장 섭취 칼로리</span><span class="num" id="rTarget"></span><span class="small">kcal</span></div>
+      </div>
+      <div id="rWarn"></div>
+    </div>
+
+    <div class="card">
+      <h2>외부 자료 설정</h2>
+      <label class="field"><span>식약처 API 프록시 주소 (권장)</span>
+        <input type="text" id="proxyUrl" placeholder="https://diet-proxy.아이디.workers.dev" autocomplete="off">
+      </label>
+      <label class="field"><span>또는 공공데이터포털 인증키 (브라우저에서 막힐 수 있음)</span>
+        <input type="password" id="apiKey" placeholder="발급받은 인증키를 붙여넣기">
+      </label>
+      <p class="muted small" style="margin-bottom:10px">공공데이터포털은 브라우저에서 직접 부르면 막히는 경우가 많아서, 인증키를 넣은 프록시 주소를 쓰는 것이 확실해요. 둘 다 없으면 Open Food Facts에서만 검색합니다.</p>
+      <button class="btn ghost block" id="keySave">설정 저장</button>
+    </div>
+
+    <div class="card">
+      <h2>기록 관리</h2>
+      <button class="btn warn block" id="resetToday">오늘 기록 모두 지우기</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <a href="#home" data-page="home"><span class="ico">◎</span>홈</a>
+  <a href="#diet" data-page="diet"><span class="ico">🍽</span>식단 기록</a>
+  <a href="#workout" data-page="workout"><span class="ico">👟</span>운동 기록</a>
+  <a href="#profile" data-page="profile"><span class="ico">👤</span>내 정보</a>
+</nav>
+
+<script>
+/* =========================================================
+   다이어트 계산 앱 — 기말과제 (202372015 양홍석)
+   외부 자료: ① 식약처 전국통합식품영양성분정보(음식) 표준데이터 API (공공데이터포털)
+             ② Open Food Facts API (바코드 조회 · 이름 검색 대체)
+   사용자 입력: 타이핑, 목록 선택, 카메라(바코드), 가속도 센서(걸음 수)
+   ========================================================= */
+
+// ---------- 저장소 (localStorage) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+function getLog() {
+  const all = store.get('dietLogs', {});
+  return all[todayKey()] || { foods: [], exercises: [], steps: 0 };
+}
+function saveLog(log) {
+  const all = store.get('dietLogs', {});
+  all[todayKey()] = log;
+  store.set('dietLogs', all);
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const r0 = n => Math.round(n);
+const r1 = n => Math.round(n * 10) / 10;
+const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; };
+
+// ---------- ① 칼로리 계산 ----------
+function calc(p) {
+  const h = p.height / 100;
+  const bmi = p.weight / (h * h);
+  // Mifflin-St Jeor 공식
+  const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
+  const tdee = bmr * p.act;
+  let target = tdee + (p.goal === 'lose' ? -500 : p.goal === 'gain' ? 300 : 0);
+  let warn = '';
+  if (target < bmr) {
+    warn = '감량 목표대로 계산하면 기초대사량보다 적게 먹게 됩니다. 건강을 위해 권장량을 기초대사량으로 맞췄어요.';
+    target = bmr;
+  }
+  let cat = '정상';
+  if (bmi < 18.5) cat = '저체중';
+  else if (bmi < 23) cat = '정상';
+  else if (bmi < 25) cat = '과체중';
+  else cat = '비만';
+  return { bmi, cat, bmr, tdee, target, warn };
+}
+
+// ---------- 페이지 이동 (하단 탭) ----------
+const titles = { home: '홈', diet: '식단 기록', scan: '바코드 스캔', workout: '운동 기록', profile: '내 정보 · 목표' };
+function route() {
+  let page = (location.hash || '#home').slice(1);
+  if (!titles[page]) page = 'home';
+  // 첫 실행: 신체 정보가 없으면 내 정보부터
+  if (!store.get('profile', null) && page === 'home' && !sessionStorage.getItem('visited')) {
+    sessionStorage.setItem('visited', '1');
+    location.hash = '#profile';
+    return;
+  }
+  document.querySelectorAll('.page').forEach(s => s.classList.toggle('active', s.id === 'page-' + page));
+  document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.page === page || (page === 'scan' && a.dataset.page === 'diet')));
+  $('pageTitle').textContent = titles[page];
+  $('backBtn').style.display = page === 'scan' ? 'block' : 'none';
+  if (page !== 'scan') stopCamera();
+  if (page === 'home') renderHome();
+  if (page === 'diet') renderDiet();
+  if (page === 'workout') renderWorkout();
+  if (page === 'profile') renderProfile();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+$('backBtn').onclick = () => { location.hash = '#diet'; };
+
+// ---------- 홈 ----------
+function totals(log) {
+  const t = { kcal: 0, carb: 0, prot: 0, fat: 0 };
+  log.foods.forEach(f => { t.kcal += f.kcal; t.carb += f.carb; t.prot += f.prot; t.fat += f.fat; });
+  const burnEx = log.exercises.reduce((s, e) => s + e.kcal, 0);
+  const burnSteps = stepKcal(log.steps);
+  return { ...t, burn: burnEx + burnSteps };
+}
+function stepKcal(steps) {
+  const p = store.get('profile', null);
+  const w = p ? p.weight : 65;
+  return steps * w * 0.0005; // 걸음 수 × 몸무게 × 0.0005 (추정치)
+}
+function renderHome() {
+  const p = store.get('profile', null);
+  const log = getLog();
+  const t = totals(log);
+  const target = p ? calc(p).target : 0;
+  $('homeNoProfile').classList.toggle('hidden', !!p);
+  const remain = target - t.kcal + t.burn;
+  $('hTarget').textContent = r0(target).toLocaleString();
+  $('hIntake').textContent = r0(t.kcal).toLocaleString();
+  $('hBurn').textContent = r0(t.burn).toLocaleString();
+  $('remainKcal').textContent = r0(Math.abs(remain)).toLocaleString();
+  const over = p && remain < 0;
+  $('remainLabel').textContent = over ? '초과한 칼로리' : '남은 칼로리';
+  $('donutCenter').classList.toggle('over', over);
+  const C = 2 * Math.PI * 82;
+  const budget = target + t.burn;
+  const ratio = budget > 0 ? Math.min(t.kcal / budget, 1) : 0;
+  const arc = $('donutArc');
+  arc.setAttribute('stroke-dasharray', `${C * ratio} ${C}`);
+  arc.setAttribute('stroke', over ? 'var(--accent)' : 'var(--main)');
+
+  // 탄단지: 섭취 칼로리 중 비율 (탄수화물·단백질 4kcal/g, 지방 9kcal/g)
+  const kc = { carb: t.carb * 4, prot: t.prot * 4, fat: t.fat * 9 };
+  const sum = kc.carb + kc.prot + kc.fat;
+  const rows = [['carb', '탄수화물', t.carb], ['prot', '단백질', t.prot], ['fat', '지방', t.fat]];
+  $('macroBars').innerHTML = rows.map(([k, label, g]) => {
+    const pct = sum ? kc[k] / sum * 100 : 0;
+    return `<div class="macro"><div class="top"><span>${label}</span><span><b>${r1(g)}g</b> · ${r0(pct)}%</span></div>
+      <div class="bar"><i style="width:${pct}%;background:var(--${k})"></i></div></div>`;
+  }).join('') + (sum ? '' : '<p class="muted small">아직 기록한 음식이 없어요.</p>');
+  $('hSteps').textContent = (log.steps || 0).toLocaleString();
+  renderRecs(p, log, t, target, remain);
+}
+
+// ---------- 추천 식단 · 추천 운동 ----------
+// 1인분 기준 대략적인 열량(kcal). meals: 추천할 끼니, hp: 단백질이 풍부한 메뉴
+const MENU = [
+  { name: '오트밀 + 우유 + 블루베리', q: '오트밀', kcal: 300, meals: ['아침'], hp: false },
+  { name: '삶은 계란 2개 + 고구마', q: '고구마', kcal: 300, meals: ['아침', '간식'], hp: true },
+  { name: '닭가슴살 샌드위치', q: '샌드위치', kcal: 400, meals: ['아침', '점심'], hp: true },
+  { name: '그릭요거트 + 견과류', q: '요거트', kcal: 200, meals: ['아침', '간식'], hp: true },
+  { name: '바나나 + 우유', q: '바나나', kcal: 230, meals: ['아침', '간식'], hp: false },
+  { name: '닭가슴살 샐러드', q: '닭가슴살 샐러드', kcal: 300, meals: ['점심', '저녁'], hp: true },
+  { name: '비빔밥', q: '비빔밥', kcal: 600, meals: ['점심', '저녁'], hp: false },
+  { name: '소고기미역국 + 잡곡밥', q: '미역국', kcal: 500, meals: ['점심', '저녁'], hp: true },
+  { name: '순두부찌개 + 잡곡밥', q: '순두부찌개', kcal: 550, meals: ['점심', '저녁'], hp: true },
+  { name: '김치찌개 + 공기밥', q: '김치찌개', kcal: 600, meals: ['점심', '저녁'], hp: false },
+  { name: '고등어구이 정식', q: '고등어구이', kcal: 650, meals: ['점심', '저녁'], hp: true },
+  { name: '연어 포케', q: '포케', kcal: 500, meals: ['점심', '저녁'], hp: true },
+  { name: '두부김치', q: '두부김치', kcal: 400, meals: ['저녁'], hp: true },
+  { name: '닭가슴살 현미 도시락', q: '닭가슴살', kcal: 450, meals: ['점심', '저녁'], hp: true },
+  { name: '제육볶음 정식', q: '제육볶음', kcal: 800, meals: ['점심', '저녁'], hp: true },
+  { name: '잔치국수', q: '잔치국수', kcal: 450, meals: ['점심'], hp: false },
+  { name: '방울토마토 한 컵', q: '토마토', kcal: 40, meals: ['간식'], hp: false },
+  { name: '사과 1개', q: '사과', kcal: 120, meals: ['간식'], hp: false },
+  { name: '저지방 우유 한 잔', q: '우유', kcal: 90, meals: ['간식'], hp: true }
+];
+const MEAL_SHARE = { 아침: 0.25, 점심: 0.35, 저녁: 0.3, 간식: 0.1 };
+function nextMeal() { const h = new Date().getHours(); return h < 10 ? '아침' : h < 15 ? '점심' : h < 21 ? '저녁' : '간식'; }
+
+function renderRecs(p, log, t, target, remain) {
+  const show = !!p;
+  $('recMealCard').classList.toggle('hidden', !show);
+  $('recExCard').classList.toggle('hidden', !show);
+  if (!show) return;
+
+  // --- 추천 식단 ---
+  const meal = nextMeal();
+  const eaten = new Set(log.foods.map(f => f.meal));
+  const order = ['아침', '점심', '저녁', '간식'];
+  const left = order.slice(order.indexOf(meal)).filter(m => m === meal || !eaten.has(m));
+  const shareLeft = left.reduce((s, m) => s + MEAL_SHARE[m], 0) || MEAL_SHARE[meal];
+  let budget = Math.max(remain, 0) * MEAL_SHARE[meal] / shareLeft;
+  budget = Math.min(budget, target * MEAL_SHARE[meal] * 1.3); // 한 끼에 몰아 먹지 않도록
+  const protPct = t.kcal ? t.prot * 4 / t.kcal * 100 : 100;
+  const needProtein = t.kcal > 300 && protPct < 18;
+
+  let pool, why;
+  if (remain <= 150) {
+    pool = MENU.filter(m => m.kcal <= 120);
+    why = '오늘 권장량을 거의 다 채웠어요. 출출하면 가벼운 간식 정도가 좋아요.';
+    $('recMealTitle').textContent = '· 가벼운 간식';
+  } else {
+    pool = MENU.filter(m => m.meals.includes(meal) && m.kcal <= budget * 1.1);
+    // 그 끼니에 맞는 메뉴가 부족하면, 끼니와 상관없이 남은 칼로리 안에 드는 가벼운 메뉴로
+    if (pool.length < 2) pool = MENU.filter(m => m.kcal <= Math.max(budget * 1.1, 120));
+    why = `${meal}에는 약 ${r0(budget)} kcal 정도가 알맞아요.`;
+    if (pool.every(m => !m.meals.includes(meal))) why += ' 남은 칼로리가 적어서 가벼운 메뉴로 골랐어요.';
+    if (needProtein) why += ` 오늘 단백질 비율이 ${r1(protPct)}%로 낮아서 단백질 메뉴를 앞에 두었어요.`;
+    $('recMealTitle').textContent = `· 다음 끼니: ${meal}`;
+  }
+  pool = pool.slice().sort((a, b) => {
+    if (needProtein && a.hp !== b.hp) return a.hp ? -1 : 1;
+    return Math.abs(budget * 0.85 - a.kcal) - Math.abs(budget * 0.85 - b.kcal);
+  }).slice(0, 3);
+  $('recMealWhy').textContent = why;
+  $('recMeals').innerHTML = pool.map((m, i) => `<li class="rec" data-i="${MENU.indexOf(m)}"><div class="grow">
+      <div class="name">${esc(m.name)}${m.hp ? '<span class="tag">단백질</span>' : ''}</div>
+      <div class="muted small">약 ${m.kcal} kcal</div></div><span class="go">검색 ›</span></li>`).join('');
+  $('recMeals').querySelectorAll('.rec').forEach(li => li.onclick = () => {
+    const m = MENU[+li.dataset.i];
+    if (m.meals.includes(meal)) currentMeal = meal;
+    location.hash = '#diet';
+    $('foodQuery').value = m.q;
+    setTimeout(doSearch, 50);
+  });
+
+  // --- 추천 운동 ---
+  const exBurn = log.exercises.reduce((s, e) => s + e.kcal, 0);
+  const steps = log.steps || 0;
+  const day = new Date().getDay(); // 0 일요일
+  const recs = [];
+  let exWhy = '';
+  const add = (i, min, reason, orange) => { if (!recs.some(r => r.i === i)) recs.push({ i, min, reason, orange, kcal: exKcal(i, min) }); };
+
+  if (exBurn + stepKcal(steps) >= 500) {
+    exWhy = '오늘은 충분히 움직였어요. 가볍게 풀어 주고 쉬는 것도 운동의 일부예요.';
+    add(9, 15, '마무리 스트레칭');
+  } else {
+    if (remain < 0) {
+      const over = -remain;
+      const min = Math.min(60, Math.max(15, Math.ceil(over / exKcal(1, 1) / 5) * 5));
+      exWhy = `권장량보다 ${r0(over)} kcal 더 먹었어요. 무리하지 말고 가볍게 걸어도 좋고, 내일 식단으로 조절해도 괜찮아요.`;
+      add(1, min, `초과분 정리`, true);
+    }
+    if (steps < 7000) add(1, 30, `오늘 걸음 ${steps.toLocaleString()}보`);
+    // 많이 먹은 날 운동을 몰아서 권하지 않도록, 초과한 날은 걷기 하나만 추천
+    if (remain < 0) { /* 위의 걷기 추천만 */ }
+    else if (p.goal === 'gain') {
+      if (!exWhy) exWhy = '증량이 목표라 근력 운동 위주로 추천해요. 운동 뒤에는 단백질을 챙겨 주세요.';
+      add(5, 40, '근육량 늘리기');
+      add(1, 20, '가벼운 유산소');
+    } else {
+      // 요일별로 유산소와 근력을 번갈아 추천
+      const strengthDay = day === 2 || day === 4;
+      const weekend = day === 0 || day === 6;
+      if (!exWhy) exWhy = p.goal === 'lose'
+        ? '감량이 목표라 유산소를 중심으로, 주 2회는 근력 운동을 섞어 추천해요.'
+        : '체중 유지가 목표라 유산소와 근력을 고르게 추천해요.';
+      if (strengthDay) { add(5, 30, '화·목은 근력 운동'); add(3, 20, '가벼운 유산소'); }
+      else if (weekend) { add(day === 0 ? 3 : 7, 60, '주말 활동'); add(1, 40, '여유 있는 산책'); }
+      else { add([3, 4, 2][day % 3], 30, '유산소'); add(6, 10, '짧고 강하게'); }
+    }
+  }
+  const dayName = '일월화수목금토'[day];
+  $('recExTitle').textContent = `· ${dayName}요일`;
+  $('recExWhy').textContent = exWhy;
+  $('recExList').innerHTML = recs.slice(0, 3).map(r => `<li class="rec" data-i="${r.i}" data-min="${r.min}"><div class="grow">
+      <div class="name">${esc(EXERCISES[r.i].name)} ${r.min}분<span class="tag ${r.orange ? 'orange' : ''}">${esc(r.reason)}</span></div>
+      <div class="muted small">약 ${r0(r.kcal)} kcal 소모</div></div><span class="go">기록 ›</span></li>`).join('');
+  $('recExList').querySelectorAll('.rec').forEach(li => li.onclick = () => {
+    location.hash = '#workout';
+    setTimeout(() => {
+      selectExercise(+li.dataset.i, +li.dataset.min);
+      $('exCard').scrollIntoView({ behavior: 'smooth' });
+    }, 50);
+  });
+}
+
+// ---------- ② 식단 기록 (음식 이름 검색) ----------
+const MEALS = ['아침', '점심', '저녁', '간식'];
+let currentMeal = (() => { const h = new Date().getHours(); return h < 10 ? '아침' : h < 15 ? '점심' : h < 21 ? '저녁' : '간식'; })();
+function renderMealChips() {
+  $('mealChips').innerHTML = MEALS.map(m => `<button class="chip ${m === currentMeal ? 'on' : ''}" data-meal="${m}">${m}</button>`).join('');
+  $('mealChips').querySelectorAll('.chip').forEach(b => b.onclick = () => { currentMeal = b.dataset.meal; renderMealChips(); });
+}
+function renderDiet() {
+  renderMealChips();
+  const log = getLog();
+  const t = totals(log);
+  $('dietTotal').textContent = `· 합계 ${r0(t.kcal)} kcal`;
+  if (!log.foods.length) { $('todayFoods').innerHTML = '<p class="muted small">아직 기록이 없어요. 위에서 음식을 검색해 보세요.</p>'; return; }
+  $('todayFoods').innerHTML = MEALS.map(m => {
+    const items = log.foods.map((f, i) => ({ f, i })).filter(x => x.f.meal === m);
+    if (!items.length) return '';
+    const sub = items.reduce((s, x) => s + x.f.kcal, 0);
+    return `<div class="meal-title"><span>${m}</span><span>${r0(sub)} kcal</span></div><ul class="list">` +
+      items.map(({ f, i }) => `<li><div class="grow"><div class="name">${esc(f.name)}</div>
+        <div class="muted small">${r0(f.grams)}g · 탄 ${r1(f.carb)} 단 ${r1(f.prot)} 지 ${r1(f.fat)} · ${esc(f.source)}</div></div>
+        <span class="kcal">${r0(f.kcal)} kcal</span><button class="del" data-i="${i}" aria-label="삭제">✕</button></li>`).join('') + '</ul>';
+  }).join('');
+  $('todayFoods').querySelectorAll('.del').forEach(b => b.onclick = () => {
+    const log = getLog(); log.foods.splice(+b.dataset.i, 1); saveLog(log); renderDiet();
+  });
+}
+
+// 식약처 API (공공데이터포털 · 전국통합식품영양성분정보(음식) 표준데이터)
+// 공공데이터포털은 브라우저에서 바로 부르면 CORS로 막히므로, 프록시(Cloudflare Worker) 주소가 있으면 그쪽으로 요청합니다.
+async function searchMfds(q, key, proxy) {
+  let url;
+  if (proxy) {
+    url = `${proxy.replace(/\/+$/, '')}/?foodNm=${encodeURIComponent(q)}`;
+  } else {
+    const k = key.includes('%') ? key : encodeURIComponent(key);
+    url = `https://api.data.go.kr/openapi/tn_pubr_public_nutri_food_info_api?serviceKey=${k}&pageNo=1&numOfRows=20&type=json&foodNm=${encodeURIComponent(q)}`;
+  }
+  let res;
+  try { res = await fetch(url); }
+  catch (e) { throw new Error(proxy ? '프록시 주소에 연결할 수 없어요. 주소를 다시 확인해 주세요.' : '브라우저가 공공데이터포털 응답을 막았어요(CORS). 프록시 주소를 설정해야 해요.'); }
+  if (!res.ok) throw new Error('식약처 서버 응답 오류 HTTP ' + res.status);
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); }
+  catch (e) { throw new Error(/SERVICE_KEY|인증|KEY/i.test(text) ? '인증키가 올바르지 않거나 아직 승인 전이에요.' : '식약처 서버가 JSON이 아닌 응답을 보냈어요.'); }
+  const body = data?.response?.body;
+  const code = data?.response?.header?.resultCode;
+  if (code && code !== '00' && code !== '03') throw new Error(data.response.header.resultMsg || code);
+  let items = body?.items ?? [];
+  if (!Array.isArray(items)) items = items.item ? [].concat(items.item) : [];
+  return items.map(it => ({
+    name: it.foodNm || it.FOOD_NM_KR || '이름 없음',
+    basis: num(it.nutConSrtrQua) || 100,
+    kcal: num(it.enerc ?? it.AMT_NUM1),
+    carb: num(it.chocdf ?? it.choc ?? it.AMT_NUM7),
+    prot: num(it.prot ?? it.AMT_NUM3),
+    fat: num(it.fatce ?? it.fat ?? it.AMT_NUM4),
+    source: '식약처'
+  }));
+}
+// Open Food Facts 이름 검색 (키 없이 사용)
+async function searchOff(q) {
+  const fields = 'product_name,product_name_ko,brands,nutriments,code';
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=${fields}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  return (data.products || []).filter(p => p.nutriments && p.nutriments['energy-kcal_100g'] != null).map(offToFood);
+}
+function offToFood(p) {
+  const n = p.nutriments || {};
+  const name = p.product_name_ko || p.product_name || '이름 없음';
+  return {
+    name: p.brands ? `${name} (${p.brands.split(',')[0]})` : name,
+    basis: 100,
+    kcal: num(n['energy-kcal_100g']),
+    carb: num(n.carbohydrates_100g),
+    prot: num(n.proteins_100g),
+    fat: num(n.fat_100g),
+    source: 'Open Food Facts',
+    image: p.image_front_small_url || p.image_url || ''
+  };
+}
+
+let lastResults = [];
+// ===== 앱에 함께 올린 식약처 음식 영양성분 파일(foods.csv)에서 검색 =====
+// 공공데이터포털 "전국통합식품영양성분정보(음식)표준데이터" CSV를 index.html 옆에 foods.csv로 두면
+// 인증키·프록시 없이 검색됩니다. (같은 사이트의 파일이라 CORS 문제가 없음)
+let foodDB = null, foodDBError = '';
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+async function loadFoodDB() {
+  if (foodDB) return foodDB;
+  const res = await fetch('foods.csv');
+  if (!res.ok) throw new Error('foods.csv 파일이 없어요');
+  const buf = await res.arrayBuffer();
+  // 공공데이터포털 CSV는 EUC-KR(CP949)인 경우가 많아서, UTF-8로 읽다가 깨지면 EUC-KR로 다시 읽습니다.
+  let text = new TextDecoder('utf-8').decode(buf);
+  if (text.includes('�')) text = new TextDecoder('euc-kr').decode(buf);
+  text = text.replace(/^﻿/, '');
+  const rows = parseCSV(text);
+  const head = rows[0].map(h => h.replace(/\s/g, ''));
+  const col = (...names) => { for (const n of names) { const k = head.findIndex(h => h === n); if (k >= 0) return k; } for (const n of names) { const k = head.findIndex(h => h.startsWith(n)); if (k >= 0) return k; } return -1; };
+  const C = {
+    name: col('식품명'), basis: col('영양성분함량기준량'), kcal: col('에너지(kcal)', '에너지'),
+    prot: col('단백질(g)', '단백질'), fat: col('지방(g)', '지방'), carb: col('탄수화물(g)', '탄수화물'),
+    sugar: col('당류(g)'), sodium: col('나트륨(mg)'), serving: col('1인(회)분량참고량'), weight: col('식품중량'), group: col('식품대분류명')
+  };
+  if (C.name < 0 || C.kcal < 0) throw new Error('foods.csv에서 "식품명", "에너지(kcal)" 열을 찾지 못했어요');
+  const get = (r, k) => k >= 0 ? r[k] : '';
+  foodDB = rows.slice(1).filter(r => r.length > C.kcal && get(r, C.name)).map(r => {
+    const name = get(r, C.name).trim();
+    return {
+      name, key: name.replace(/\s/g, ''),
+      basis: num(get(r, C.basis)) || 100,
+      kcal: num(get(r, C.kcal)), prot: num(get(r, C.prot)), fat: num(get(r, C.fat)), carb: num(get(r, C.carb)),
+      sugar: num(get(r, C.sugar)), sodium: num(get(r, C.sodium)),
+      serving: num(get(r, C.serving)) || num(get(r, C.weight)) || 0,
+      group: get(r, C.group).trim(),
+      source: '식약처 DB'
+    };
+  });
+  return foodDB;
+}
+// 띄어쓰기를 무시하고 이름 일부만 맞아도 찾음 (정확히 같은 이름 → 앞부분이 같은 이름 → 포함하는 이름 순)
+function searchLocal(q) {
+  const k = q.replace(/\s/g, '');
+  const score = f => f.key === k ? 0 : f.key.startsWith(k) ? 1 : 2;
+  return foodDB.filter(f => f.key.includes(k)).sort((a, b) => score(a) - score(b) || a.key.length - b.key.length).slice(0, 30);
+}
+
+async function doSearch() {
+  const q = $('foodQuery').value.trim();
+  if (!q) return;
+  $('addBox').innerHTML = '';
+  $('searchResults').innerHTML = '';
+  $('searchStatus').innerHTML = `<p class="muted small" style="margin-top:12px"><span class="spinner"></span> 검색 중…</p>`;
+  const key = store.get('apiKey', '');
+  const proxy = store.get('proxyUrl', '');
+  let results = [], note = '', why = '';
+  // 0) 앱에 포함된 식약처 영양성분 파일 (설정 필요 없음)
+  try {
+    await loadFoodDB();
+    results = searchLocal(q);
+    if (results.length) note = `식약처 음식 영양성분 데이터에서 찾은 결과입니다. (${results.length}건)`;
+  } catch (e) { foodDBError = e.message; }
+  // 1) 식약처 식품영양성분 API (프록시·인증키를 설정한 경우)
+  if (results.length) { /* 이미 찾음 */ }
+  else if (proxy || key) {
+    try {
+      results = await searchMfds(q, key, proxy);
+      note = '식약처 식품영양성분 DB에서 실시간으로 가져온 결과입니다.';
+      if (!results.length) why = `식약처 DB에 "${q}"과(와) 정확히 같은 이름이 없어요. 김치찌개, 된장찌개처럼 대표 음식 이름으로 검색해 보세요.`;
+    } catch (e) { why = e.message; }
+  } else {
+    why = foodDB ? `"${q}"이(가) 들어간 음식이 식약처 데이터에 없어요. 다른 이름(예: 찌개, 볶음밥)으로 검색해 보세요.`
+                 : `${foodDBError}. index.html과 같은 폴더에 foods.csv를 올리면 한국 음식을 찾을 수 있어요.`;
+  }
+  // 2) Open Food Facts (한국 음식은 적지만 키 없이 사용 가능)
+  if (!results.length) {
+    try {
+      results = await searchOff(q);
+      if (results.length) note = 'Open Food Facts에서 찾은 결과입니다. ' + (why ? `(식약처: ${why})` : '');
+    } catch (e) { why += ' Open Food Facts 검색도 실패했어요.'; }
+  }
+  lastResults = results;
+  if (!results.length) {
+    $('searchStatus').innerHTML = `<div class="notice warn"><b>"${esc(q)}" 검색 결과가 없어요.</b><br>${esc(why || 'Open Food Facts에는 한국 음식이 많지 않아요.')}</div>
+      <button class="btn ghost block" id="manualOpen2">직접 입력해서 기록하기</button>`;
+    $('manualOpen2').onclick = () => openManual(q);
+    return;
+  }
+  $('searchStatus').innerHTML = `<div class="notice">${esc(note)}</div>`;
+  $('searchResults').innerHTML = results.map((f, i) => `<li class="result" data-i="${i}"><div class="grow">
+      <div class="name">${esc(f.name)}</div><div class="muted small">${f.group ? esc(f.group) + ' · ' : ''}${f.basis}g당 ${r0(f.kcal)}kcal · 탄 ${r1(f.carb)} 단 ${r1(f.prot)} 지 ${r1(f.fat)}</div></div>
+      <span class="kcal">${f.serving ? `1인분 ${r0(f.kcal * f.serving / f.basis)}` : r0(f.kcal)} kcal</span></li>`).join('');
+  $('searchResults').querySelectorAll('.result').forEach(li => li.onclick = () => showAddBox(lastResults[+li.dataset.i], $('addBox')));
+}
+$('searchBtn').onclick = doSearch;
+$('foodQuery').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+$('goScan').onclick = () => { location.hash = '#scan'; };
+$('manualOpen').onclick = () => openManual($('foodQuery').value.trim());
+
+// 검색되지 않는 음식은 포장지 영양성분표를 보고 직접 입력
+function openManual(name) {
+  $('searchResults').innerHTML = '';
+  const box = $('addBox');
+  box.innerHTML = `<div class="addbox"><div class="name">직접 입력</div>
+    <label class="field"><span>음식 이름</span><input type="text" id="mName" value="${esc(name)}"></label>
+    <div class="row"><label class="field"><span>먹은 양 (g)</span><input type="number" id="mGrams" value="100" min="1"></label>
+      <label class="field"><span>열량 (kcal)</span><input type="number" id="mKcal" min="0"></label></div>
+    <div class="row"><label class="field"><span>탄수화물 g</span><input type="number" id="mCarb" min="0" placeholder="선택"></label>
+      <label class="field"><span>단백질 g</span><input type="number" id="mProt" min="0" placeholder="선택"></label>
+      <label class="field"><span>지방 g</span><input type="number" id="mFat" min="0" placeholder="선택"></label></div>
+    <div id="mMsg"></div>
+    <button class="btn block" id="mAdd">${currentMeal}에 추가</button></div>`;
+  $('mAdd').onclick = () => {
+    const f = { name: $('mName').value.trim(), meal: currentMeal, source: '직접 입력', grams: num($('mGrams').value),
+      kcal: num($('mKcal').value), carb: num($('mCarb').value), prot: num($('mProt').value), fat: num($('mFat').value) };
+    if (!f.name || !f.kcal) { $('mMsg').innerHTML = '<div class="notice warn">음식 이름과 열량은 꼭 입력해 주세요.</div>'; return; }
+    const log = getLog(); log.foods.push(f); saveLog(log);
+    box.innerHTML = `<div class="notice">${esc(f.name)}을(를) ${currentMeal}에 추가했어요.</div>`;
+    $('searchStatus').innerHTML = '';
+    renderDiet();
+  };
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// 양 입력 → 환산 → 식단에 추가
+function showAddBox(food, target) {
+  target.innerHTML = `<div class="addbox"><div class="name">${esc(food.name)}</div>
+    <div class="chips" id="addMeal"></div>
+    <label class="field"><span>먹은 양 (g)</span><input type="number" id="addGrams" value="${food.serving || food.basis}" min="1"></label>
+    <p class="small" id="addCalc" style="margin-bottom:10px"></p>
+    <button class="btn block" id="addBtn">${currentMeal}에 추가</button></div>`;
+  const draw = () => {
+    target.querySelector('#addMeal').innerHTML = MEALS.map(m => `<button class="chip ${m === currentMeal ? 'on' : ''}" data-meal="${m}">${m}</button>`).join('');
+    target.querySelectorAll('#addMeal .chip').forEach(b => b.onclick = () => { currentMeal = b.dataset.meal; draw(); if ($('mealChips')) renderMealChips(); });
+    target.querySelector('#addBtn').textContent = `${currentMeal}에 추가`;
+  };
+  const gramsEl = target.querySelector('#addGrams');
+  const scaled = () => { const r = num(gramsEl.value) / food.basis; return { kcal: food.kcal * r, carb: food.carb * r, prot: food.prot * r, fat: food.fat * r, grams: num(gramsEl.value) }; };
+  const update = () => { const s = scaled(); const r = s.grams / food.basis; target.querySelector('#addCalc').innerHTML = `<b>${r0(s.kcal)} kcal</b> · 탄 ${r1(s.carb)}g · 단 ${r1(s.prot)}g · 지 ${r1(s.fat)}g` + (food.sugar ? ` · 당류 ${r1(food.sugar * r)}g` : '') + (food.sodium ? ` · 나트륨 ${r0(food.sodium * r)}mg` : ''); };
+  gramsEl.oninput = update; update(); draw();
+  target.querySelector('#addBtn').onclick = () => {
+    const s = scaled();
+    if (!s.grams) return;
+    const log = getLog();
+    log.foods.push({ name: food.name, meal: currentMeal, source: food.source, ...s });
+    saveLog(log);
+    target.innerHTML = `<div class="notice">${esc(food.name)}을(를) ${currentMeal}에 추가했어요.</div>`;
+    if (location.hash === '#scan') setTimeout(() => { location.hash = '#diet'; }, 700);
+    else renderDiet();
+  };
+  target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// ---------- ③ 바코드 스캔 (카메라 → Open Food Facts) ----------
+let scanner = null, scanning = false;
+async function startCamera() {
+  if (!window.Html5Qrcode) { $('scanStatus').innerHTML = '<div class="notice warn">바코드 인식 라이브러리를 불러오지 못했어요. 번호를 직접 입력해 주세요.</div>'; return; }
+  try {
+    scanner = scanner || new Html5Qrcode('reader');
+    const formats = [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E];
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 130 }, formatsToSupport: formats },
+      code => { stopCamera(); lookupBarcode(code); }, () => {});
+    scanning = true;
+    $('camStart').disabled = true; $('camStop').disabled = false;
+    $('scanStatus').innerHTML = '<p class="muted small" style="margin-top:10px">바코드를 사각형 안에 맞춰 주세요.</p>';
+  } catch (e) {
+    $('scanStatus').innerHTML = `<div class="notice warn">카메라를 켤 수 없어요. 카메라 권한과 HTTPS 주소인지 확인해 주세요. (${esc(e.message || e)})</div>`;
+  }
+}
+async function stopCamera() {
+  if (scanner && scanning) { try { await scanner.stop(); scanner.clear(); } catch (e) {} }
+  scanning = false;
+  $('camStart').disabled = false; $('camStop').disabled = true;
+}
+$('camStart').onclick = startCamera;
+$('camStop').onclick = stopCamera;
+$('manualBtn').onclick = () => { const c = $('manualCode').value.trim(); if (c) lookupBarcode(c); };
+
+async function lookupBarcode(code) {
+  const card = $('productCard');
+  card.classList.add('hidden');
+  $('scanStatus').innerHTML = `<p class="muted small" style="margin-top:10px"><span class="spinner"></span> ${esc(code)} 조회 중…</p>`;
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_ko,brands,nutriments,image_front_small_url,image_url`);
+    const data = await res.json();
+    if (data.status !== 1 || !data.product) throw new Error('notfound');
+    const food = offToFood(data.product);
+    $('scanStatus').innerHTML = '';
+    card.classList.remove('hidden');
+    card.innerHTML = `<div class="product">${food.image ? `<img src="${esc(food.image)}" alt="">` : ''}
+        <div><div style="font-weight:700">${esc(food.name)}</div><div class="muted small">바코드 ${esc(code)} · Open Food Facts</div></div></div>
+      <table class="nut-table"><tr><td>열량 (100g당)</td><td>${r0(food.kcal)} kcal</td></tr>
+      <tr><td>탄수화물</td><td>${r1(food.carb)} g</td></tr><tr><td>단백질</td><td>${r1(food.prot)} g</td></tr><tr><td>지방</td><td>${r1(food.fat)} g</td></tr></table>
+      <div id="scanAdd"></div>`;
+    showAddBox(food, $('scanAdd'));
+  } catch (e) {
+    $('scanStatus').innerHTML = `<div class="notice warn">이 바코드(${esc(code)})는 Open Food Facts에 등록되어 있지 않아요. 식단 기록에서 이름으로 검색해 주세요.
+      <br><button class="btn ghost" style="margin-top:8px" onclick="location.hash='#diet'">이름으로 검색하기</button></div>`;
+  }
+}
+
+// ---------- ④ 운동 기록 (가속도 센서 · 목록 선택 · 운동별 입력) ----------
+// met: 기본 운동강도(MET). kind에 따라 입력칸과 MET 계산이 달라집니다. (MET 값은 신체활동 MET 표의 대략값)
+const EXERCISES = [
+  { name: '걷기', kind: 'walk', met: 3.5 },
+  { name: '빠르게 걷기', kind: 'walk', met: 4.3 },
+  { name: '달리기', kind: 'run', met: 8.0 },
+  { name: '자전거', kind: 'bike', met: 6.8 },
+  { name: '수영', kind: 'swim', met: 6.0 },
+  { name: '근력 운동', kind: 'strength', met: 5.0 },
+  { name: '줄넘기', kind: 'rope', met: 11.8 },
+  { name: '축구', kind: 'sport', met: 7.0, levels: [['가볍게 공 차기', 7.0], ['시합', 10.0]] },
+  { name: '농구', kind: 'sport', met: 6.5, levels: [['슛 연습', 4.5], ['게임', 6.5], ['시합', 8.0]] },
+  { name: '요가 · 스트레칭', kind: 'yoga', met: 2.5, levels: [['스트레칭', 2.3], ['요가', 2.5], ['필라테스', 3.0]] }
+];
+const STROKES = [['자유형 (천천히)', 5.8], ['자유형 (빠르게)', 9.8], ['평영', 5.3], ['배영', 4.8], ['접영', 13.8]];
+const STRENGTH_LEVELS = [['보통', 3.5], ['강하게', 6.0]]; // 강하게 = 쉬는 시간 짧게, 무겁게
+const LIFTS = ['벤치프레스', '스쿼트', '데드리프트', '숄더프레스', '랫풀다운', '바벨로우', '레그프레스', '런지', '레그컬', '덤벨컬', '팔굽혀펴기', '턱걸이', '딥스', '크런치', '기타'];
+
+const userWeight = () => { const p = store.get('profile', null); return p ? p.weight : 65; };
+const kcalOf = (met, min) => met * 3.5 * userWeight() / 200 * min; // MET × 3.5 × 체중 / 200 × 분
+function exKcal(i, min) { return kcalOf(EXERCISES[i].met, min); } // 추천 운동에서 사용
+const interp = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let k = 1; k < pts.length; k++) if (x <= pts[k][0]) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return pts[pts.length - 1][1]; };
+const pace = minPerKm => { const m = Math.floor(minPerKm), s = Math.round((minPerKm - m) * 60); return s === 60 ? `${m + 1}'00"` : `${m}'${String(s).padStart(2, '0')}"`; };
+
+let exSel = 2;              // 선택한 운동 (기본: 달리기)
+let liftRows = [];          // 근력 운동 종목 목록
+const v = id => $(id) ? $(id).value : '';
+
+function renderExChips() {
+  $('exChips').innerHTML = EXERCISES.map((e, i) => `<button class="chip ${i === exSel ? 'on' : ''}" data-i="${i}">${e.name}</button>`).join('');
+  $('exChips').querySelectorAll('.chip').forEach(b => b.onclick = () => selectExercise(+b.dataset.i));
+}
+function selectExercise(i, presetMin) {
+  exSel = i;
+  renderExChips();
+  renderExForm();
+  if (presetMin) $('exMin').value = presetMin;
+  updateExPreview();
+}
+
+// 운동 종류에 맞는 입력칸
+function renderExForm() {
+  const e = EXERCISES[exSel];
+  const minField = (val = 30) => `<label class="field"><span>운동 시간 (분)</span><input type="number" id="exMin" min="1" value="${val}" inputmode="numeric"></label>`;
+  const levelSelect = (label, list, sel = 0) => `<label class="field"><span>${label}</span><select id="exLevel">${list.map(([n], k) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  let html = '';
+  if (e.kind === 'walk' || e.kind === 'run' || e.kind === 'bike') {
+    html = `<div class="row">${minField(e.kind === 'run' ? 30 : e.kind === 'bike' ? 40 : 30)}
+      <label class="field"><span>거리 (km, 선택)</span><input type="number" id="exDist" min="0" step="0.1" inputmode="decimal" placeholder="예: 5"></label></div>`;
+  } else if (e.kind === 'swim') {
+    html = levelSelect('영법', STROKES) + `<div class="row">${minField(30)}
+      <label class="field"><span>거리 (m, 선택)</span><input type="number" id="exDist" min="0" step="25" inputmode="numeric" placeholder="예: 1000"></label></div>`;
+  } else if (e.kind === 'strength') {
+    if (!liftRows.length) liftRows = [{ name: '벤치프레스', sets: 3, reps: 10, kg: '' }];
+    html = `<div class="row">${minField(45)}${levelSelect('강도', STRENGTH_LEVELS)}</div>
+      <span class="muted small" style="display:block;margin-bottom:8px">종목별 기록</span>
+      <div id="liftList"></div>
+      <button class="btn ghost block" id="liftAdd" style="margin-bottom:12px">+ 종목 추가</button>`;
+  } else if (e.kind === 'rope') {
+    html = `<div class="row">${minField(10)}
+      <label class="field"><span>총 횟수 (선택)</span><input type="number" id="exCount" min="0" inputmode="numeric" placeholder="예: 1000"></label></div>`;
+  } else if (e.kind === 'sport') {
+    html = `<div class="row">${minField(60)}${levelSelect('강도', e.levels, 0)}</div>`;
+  } else if (e.kind === 'yoga') {
+    html = `<div class="row">${levelSelect('종류', e.levels, 0)}${minField(20)}</div>`;
+  }
+  $('exForm').innerHTML = html;
+  $('exForm').querySelectorAll('input, select').forEach(el => { el.oninput = updateExPreview; el.onchange = updateExPreview; });
+  if (e.kind === 'strength') {
+    renderLifts();
+    $('liftAdd').onclick = () => { liftRows.push({ name: LIFTS[liftRows.length % (LIFTS.length - 1)], sets: 3, reps: 10, kg: '' }); renderLifts(); updateExPreview(); };
+  }
+}
+
+// 지난번 같은 종목 기록 (점진적으로 무게를 늘리는 데 참고)
+function lastLift(name) {
+  const all = store.get('dietLogs', {});
+  const days = Object.keys(all).filter(d => d < todayKey()).sort().reverse();
+  for (const d of days) {
+    for (const ex of (all[d].exercises || []).slice().reverse()) {
+      const l = (ex.lifts || []).find(x => x.name === name);
+      if (l) return { date: d, ...l };
+    }
+  }
+  return null;
+}
+const liftText = l => `${l.kg ? `${l.kg}kg × ` : ''}${l.reps}회 × ${l.sets}세트`;
+function renderLifts() {
+  $('liftList').innerHTML = liftRows.map((l, k) => {
+    const prev = lastLift(l.name);
+    return `<div class="lift" data-k="${k}">
+      <div class="lift-top"><select class="lName">${LIFTS.map(n => `<option ${n === l.name ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        ${liftRows.length > 1 ? `<button class="del lDel" aria-label="종목 삭제">✕</button>` : ''}</div>
+      <div class="lift-nums">
+        <label><span>무게 (kg)</span><input type="number" class="lKg" min="0" step="0.5" inputmode="decimal" value="${esc(l.kg)}" placeholder="맨몸"></label>
+        <label><span>횟수</span><input type="number" class="lReps" min="1" inputmode="numeric" value="${esc(l.reps)}"></label>
+        <label><span>세트</span><input type="number" class="lSets" min="1" inputmode="numeric" value="${esc(l.sets)}"></label>
+      </div>
+      ${prev ? `<div class="prev">지난번 (${prev.date.slice(5).replace('-', '/')}): ${esc(liftText(prev))}</div>` : ''}</div>`;
+  }).join('');
+  $('liftList').querySelectorAll('.lift').forEach(div => {
+    const k = +div.dataset.k, row = liftRows[k];
+    div.querySelector('.lName').onchange = ev => { row.name = ev.target.value; renderLifts(); updateExPreview(); };
+    div.querySelector('.lKg').oninput = ev => { row.kg = ev.target.value; updateExPreview(); };
+    div.querySelector('.lReps').oninput = ev => { row.reps = ev.target.value; updateExPreview(); };
+    div.querySelector('.lSets').oninput = ev => { row.sets = ev.target.value; updateExPreview(); };
+    const del = div.querySelector('.lDel');
+    if (del) del.onclick = () => { liftRows.splice(k, 1); renderLifts(); updateExPreview(); };
+  });
+}
+
+// 입력값 → MET · 소모 칼로리 · 요약 문구
+function readExercise() {
+  const e = EXERCISES[exSel];
+  const min = num(v('exMin'));
+  let met = e.met, detail = [], lifts = null;
+  if (e.kind === 'walk' || e.kind === 'run' || e.kind === 'bike') {
+    const dist = num(v('exDist'));
+    if (dist > 0 && min > 0) {
+      const kmh = dist / (min / 60);
+      if (e.kind === 'walk') met = interp([[3.2, 2.8], [4.0, 3.0], [4.8, 3.5], [5.6, 4.3], [6.4, 5.0], [7.2, 7.0]], kmh);
+      if (e.kind === 'run') met = interp([[6.4, 6.0], [8.0, 8.3], [9.7, 9.8], [11.3, 11.0], [12.9, 11.8], [14.5, 12.8], [16.1, 14.5]], kmh);
+      if (e.kind === 'bike') met = kmh < 16 ? 4.0 : kmh < 19 ? 6.8 : kmh < 22.5 ? 8.0 : kmh < 25.7 ? 10.0 : 12.0;
+      detail.push(`${r1(dist)}km`);
+      detail.push(e.kind === 'bike' ? `평균 ${r1(kmh)}km/h` : `페이스 ${pace(min / dist)}/km · ${r1(kmh)}km/h`);
+    }
+  } else if (e.kind === 'swim') {
+    const s = STROKES[+v('exLevel') || 0];
+    met = s[1]; detail.push(s[0]);
+    const dist = num(v('exDist'));
+    if (dist > 0 && min > 0) { detail.push(`${dist.toLocaleString()}m`); detail.push(`100m당 ${pace(min / dist * 100)}`); }
+  } else if (e.kind === 'strength') {
+    const lv = STRENGTH_LEVELS[+v('exLevel') || 0];
+    met = lv[1];
+    lifts = liftRows.map(l => ({ name: l.name, kg: num(l.kg), reps: num(l.reps), sets: num(l.sets) })).filter(l => l.reps && l.sets);
+    const sets = lifts.reduce((t, l) => t + l.sets, 0);
+    const vol = lifts.reduce((t, l) => t + l.kg * l.reps * l.sets, 0);
+    detail.push(lv[0] + ' 강도');
+    detail.push(`${lifts.length}종목 ${sets}세트`);
+    if (vol) detail.push(`총 볼륨 ${r0(vol).toLocaleString()}kg`);
+  } else if (e.kind === 'rope') {
+    const cnt = num(v('exCount'));
+    if (cnt > 0 && min > 0) {
+      const perMin = cnt / min;
+      met = perMin < 100 ? 8.8 : perMin <= 120 ? 11.8 : 12.3;
+      detail.push(`${cnt.toLocaleString()}회`); detail.push(`분당 ${r0(perMin)}회`);
+    }
+  } else {
+    const lv = e.levels[+v('exLevel') || 0];
+    met = lv[1]; detail.push(lv[0]);
+  }
+  return { e, min, met, kcal: kcalOf(met, min), detail: detail.join(' · '), lifts };
+}
+function updateExPreview() {
+  if (!$('exMin')) return;
+  const r = readExercise();
+  $('exPreview').innerHTML = r.min
+    ? `<b>${esc(r.e.name)} ${r.min}분 · 약 ${r0(r.kcal)} kcal</b>${r.detail ? `<br>${esc(r.detail)}` : ''}<br><span class="muted small">운동강도 ${r1(r.met)} MET · 몸무게 ${userWeight()}kg 기준 추정</span>`
+    : '<span class="muted">운동 시간을 입력해 주세요.</span>';
+}
+$('exAdd').onclick = () => {
+  const r = readExercise();
+  if (!r.min) { updateExPreview(); return; }
+  if (r.e.kind === 'strength' && !r.lifts.length) { $('exPreview').innerHTML = '<span style="color:var(--accent)">종목의 횟수와 세트를 입력해 주세요.</span>'; return; }
+  const log = getLog();
+  const entry = { type: exSel, name: r.e.name, min: r.min, kcal: r.kcal, met: r1(r.met), detail: r.detail };
+  if (r.lifts) entry.lifts = r.lifts;
+  log.exercises.push(entry);
+  saveLog(log);
+  if (r.e.kind === 'strength') liftRows = [];
+  renderExForm();
+  renderWorkout();
+  $('exList').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+function renderWorkout() {
+  if (!$('exChips').children.length) { renderExChips(); renderExForm(); }
+  updateExPreview();
+  const log = getLog();
+  $('wSteps').textContent = (log.steps || 0).toLocaleString();
+  $('stepKcal').textContent = `추정 소모 ${r0(stepKcal(log.steps || 0))} kcal`;
+  const exSum = log.exercises.reduce((s, e) => s + e.kcal, 0);
+  $('exTotal').textContent = `· 걸음 포함 ${r0(exSum + stepKcal(log.steps || 0))} kcal`;
+  $('exList').innerHTML = log.exercises.length ? log.exercises.map((e, i) => `<li style="align-items:flex-start"><div class="grow">
+      <div class="name">${esc(e.name)} <span class="muted small" style="font-weight:400">${e.min}분</span></div>
+      ${e.detail ? `<div class="ex-lines">${esc(e.detail)}</div>` : ''}
+      ${(e.lifts || []).map(l => `<div class="ex-lines">· ${esc(l.name)} ${esc(liftText(l))}</div>`).join('')}</div>
+    <span class="kcal">${r0(e.kcal)} kcal</span><button class="del" data-i="${i}" aria-label="삭제">✕</button></li>`).join('')
+    : '<li class="muted small">아직 기록한 운동이 없어요.</li>';
+  $('exList').querySelectorAll('.del').forEach(b => b.onclick = () => { const log = getLog(); log.exercises.splice(+b.dataset.i, 1); saveLog(log); renderWorkout(); });
+}
+
+// 걸음 수: 가속도 크기가 기준을 넘었다가 내려올 때 한 걸음으로 셉니다.
+let stepOn = false, above = false, lastStep = 0, smooth = 9.8, unsaved = 0;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  const m = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+  smooth = smooth * 0.8 + m * 0.2;
+  const now = Date.now();
+  if (!above && smooth > 11.2 && now - lastStep > 300) {
+    above = true; lastStep = now;
+    const log = getLog(); log.steps = (log.steps || 0) + 1;
+    unsaved++;
+    if (unsaved >= 5) { saveLog(log); unsaved = 0; } else { saveLog(log); }
+    $('wSteps').textContent = log.steps.toLocaleString();
+    $('stepKcal').textContent = `추정 소모 ${r0(stepKcal(log.steps))} kcal`;
+  } else if (above && smooth < 10.2) {
+    above = false;
+  }
+}
+$('stepStart').onclick = async () => {
+  if (typeof DeviceMotionEvent === 'undefined') {
+    $('stepStatus').innerHTML = '<div class="notice warn">이 기기에서는 가속도 센서를 쓸 수 없어요. 아래에서 운동을 직접 기록해 주세요.</div>'; return;
+  }
+  try {
+    if (typeof DeviceMotionEvent.requestPermission === 'function') { // iPhone은 권한 요청 필요
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') throw new Error('권한 거부');
+    }
+    window.addEventListener('devicemotion', onMotion);
+    stepOn = true;
+    $('stepStart').disabled = true; $('stepStop').disabled = false;
+    $('stepStatus').innerHTML = '<div class="notice">측정 중이에요. 휴대폰을 주머니나 손에 들고 걸어 보세요. 화면을 켜 둔 동안만 측정돼요.</div>';
+    setTimeout(() => { if (stepOn && getLog().steps === 0 && !lastStep) $('stepStatus').innerHTML += '<div class="notice warn">센서 신호가 들어오지 않아요. PC라면 휴대폰에서 열어 주세요.</div>'; }, 5000);
+  } catch (e) {
+    $('stepStatus').innerHTML = `<div class="notice warn">센서 권한을 받지 못했어요. (${esc(e.message)})</div>`;
+  }
+};
+$('stepStop').onclick = () => {
+  window.removeEventListener('devicemotion', onMotion);
+  stepOn = false;
+  $('stepStart').disabled = false; $('stepStop').disabled = true;
+  $('stepStatus').innerHTML = '<p class="muted small" style="margin-top:10px">측정을 멈췄어요.</p>';
+};
+
+// ---------- ⑤ 내 정보 · 목표 ----------
+function renderProfile() {
+  const p = store.get('profile', null);
+  if (p) {
+    $('pSex').value = p.sex; $('pAge').value = p.age; $('pHeight').value = p.height; $('pWeight').value = p.weight;
+    $('pAct').value = String(p.act); $('pGoal').value = p.goal;
+    showResult(p);
+  }
+  $('apiKey').value = store.get('apiKey', '');
+  $('proxyUrl').value = store.get('proxyUrl', '');
+}
+function showResult(p) {
+  const r = calc(p);
+  $('resultCard').classList.remove('hidden');
+  $('rBmi').textContent = r1(r.bmi);
+  $('rBmiCat').textContent = r.cat;
+  $('rBmiCat').style.color = r.cat === '정상' ? 'var(--main)' : 'var(--accent)';
+  $('rBmr').textContent = r0(r.bmr).toLocaleString();
+  $('rTdee').textContent = r0(r.tdee).toLocaleString();
+  $('rGoal').textContent = { lose: '감량', keep: '유지', gain: '증량' }[p.goal];
+  $('rTarget').textContent = r0(r.target).toLocaleString();
+  $('rWarn').innerHTML = r.warn ? `<div class="notice warn">${r.warn}</div>` : '';
+}
+$('pSave').onclick = () => {
+  const p = {
+    sex: $('pSex').value, age: num($('pAge').value), height: num($('pHeight').value), weight: num($('pWeight').value),
+    act: parseFloat($('pAct').value), goal: $('pGoal').value
+  };
+  if (!p.age || !p.height || !p.weight) { $('rWarn').innerHTML = ''; alertBox('나이, 키, 몸무게를 모두 입력해 주세요.'); return; }
+  if (p.height < 100 || p.height > 230 || p.weight < 25 || p.weight > 250 || p.age < 10 || p.age > 100) { alertBox('입력한 값이 정상 범위를 벗어났어요. 다시 확인해 주세요.'); return; }
+  store.set('profile', p);
+  showResult(p);
+  $('resultCard').scrollIntoView({ behavior: 'smooth' });
+};
+function alertBox(msg) {
+  $('resultCard').classList.remove('hidden');
+  $('rWarn').innerHTML = `<div class="notice warn">${msg}</div>`;
+}
+$('keySave').onclick = () => {
+  store.set('apiKey', $('apiKey').value.trim());
+  store.set('proxyUrl', $('proxyUrl').value.trim());
+  $('keySave').textContent = '저장했어요 ✓';
+  setTimeout(() => { $('keySave').textContent = '설정 저장'; }, 1500);
+};
+$('resetToday').onclick = () => {
+  if (!confirm('오늘의 식단·운동·걸음 기록을 모두 지울까요?')) return;
+  saveLog({ foods: [], exercises: [], steps: 0 });
+  $('resetToday').textContent = '지웠어요 ✓';
+  setTimeout(() => { $('resetToday').textContent = '오늘 기록 모두 지우기'; }, 1500);
+};
+
+// ---------- 시작 ----------
+(() => {
+  const d = new Date();
+  $('todayLabel').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
+  route();
+})();
+</script>
+</body>
+</html>
